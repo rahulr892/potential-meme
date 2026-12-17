@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breakout Scanner</title>
+<style>
+:root{color-scheme:light dark}
+body{font:15px system-ui,sans-serif;max-width:1000px;margin:auto;padding:16px}
+select,input{font:inherit;padding:6px;margin-right:8px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:12px}
+th,td{padding:8px;border-bottom:1px solid #8884;text-align:right;white-space:nowrap}
+th{cursor:pointer}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+.BREAKOUT{color:#0a8f6a;font-weight:600}.WATCH{color:#b7791f}small{opacity:.7}
+</style></head><body>
+<h2>Nifty 750 breakout scanner</h2>
+<select id="day"></select>
+<select id="status"><option value="">All</option><option>BREAKOUT</option><option>WATCH</option></select>
+<input id="q" placeholder="Search symbol">
+<p><small id="info">Loading…</small></p>
+<div class="wrap"><table><thead><tr></tr></thead><tbody></tbody></table></div>
+<p><small>A list to review, not buy signals. ★ = not on the previous scan.</small></p>
+<script>
+const cols=[["symbol","Stock"],["status","Status"],["close","Close"],["level","Breakout level"],["base_days","Base days"],["depth_pct","Depth %"],["vol_ratio","Volume ×"],["initial_high_date","First high"],["failed_date","Failed attempt"]];
+const $=id=>document.getElementById(id);let data,sort="vol_ratio",dir=-1;
+function cell(tr,text,cls){const td=tr.insertCell();td.textContent=text;if(cls)td.className=cls;return td}
+function draw(){
+  const days=Object.keys(data.days),d=$("day").value,cur=data.days[d];
+  const prev=data.days[days[days.indexOf(d)+1]];
+  const old=new Set((prev?prev.stocks:[]).map(s=>s.symbol+s.status));
+  const rows=cur.stocks.filter(s=>(!$("status").value||s.status===$("status").value)&&s.symbol.includes($("q").value.toUpperCase()))
+    .sort((a,b)=>(a[sort]>b[sort]?1:a[sort]<b[sort]?-1:0)*dir);
+  $("info").textContent=`${rows.length} shown · ${cur.scanned}/${cur.total} stocks scanned · last run ${new Date(data.updated).toLocaleString()}`;
+  const body=document.querySelector("tbody");body.textContent="";
+  for(const s of rows){
+    const tr=body.insertRow(),first=cell(tr,""),a=document.createElement("a");
+    a.href="https://www.tradingview.com/chart/?symbol="+encodeURIComponent("NSE:"+s.symbol.replace(/[&-]/g,"_"));
+    a.target="_blank";a.rel="noopener";a.textContent=s.symbol;first.append(a,prev&&!old.has(s.symbol+s.status)?" ★":"");
+    for(const [k] of cols.slice(1))cell(tr,s[k],k==="status"?s[k]:"");
+  }
+}
+for(const [k,label] of cols){const th=document.createElement("th");th.textContent=label;
+  th.onclick=()=>{dir=sort===k?-dir:-1;sort=k;draw()};document.querySelector("thead tr").append(th)}
+fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
+  data=j;for(const d of Object.keys(j.days))$("day").add(new Option(`${d} (${j.days[d].stocks.length})`,d));
+  for(const id of ["day","status","q"])$(id).oninput=draw;draw();
+}).catch(()=>$("info").textContent="No results yet. Run the Daily scan workflow once.");
+</script></body></html>
